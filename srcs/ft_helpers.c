@@ -21,57 +21,48 @@ t_probe *init_probe(t_cursor *probe_to_send, size_t probe_nb)
     probe_to_send->ttl = START_TTL;
     probe_to_send->probe_nb = 0;
     probe_to_send->port = 0;
-    return ((t_probe *)calloc(sizeof(t_probe), probe_nb));
+    return ((t_probe *)calloc(probe_nb, sizeof(t_probe)));
 }
 
 /*
  * Go through all the probes sent and find the earliest one to timeout
  * Returns the earliest timeout
  */
-float compute_timeout(t_probe *probes, t_hop_result *results, t_flags flags)
+float compute_timeout(t_hop_result *results, t_probe *probes, t_actual_probe *probe_to_print, t_flags flags)
 {
-    float deadline_ms = 0, earliest_deadline = INFINITY;
-    float now_ms;
-    struct timespec now;
-
-    for (int i = 0; i < flags.probe_count; i++)
+    float deadline = flags.max_wait;
+    for (int i = probe_to_print->ttl; i < MAX_TTL; i++)
     {
-        if (probes[i].in_use)
+        if (results[i].rtt != INT32_MIN)
         {
-            // clock_gettime(CLOCK_MONOTONIC, &now);
-            // now.tv_sec -= probes[i].send_time.tv_sec;
-            // now.tv_nsec -= probes[i].send_time.tv_nsec;
-            // float time_ms = (float)now.tv_sec * 1000 + (float)now.tv_nsec / 1000000;
-
-            // printf("Diff time: %.3f\n", time_ms);
-
-            for (int j = probes[i].ttl; j <= MAX_TTL; j++)
-            {
-                if (j == MAX_TTL)
-                    earliest_deadline = flags.max_wait;
-                else if (results[j - 1].rtt != INFINITY)
-                {
-                    earliest_deadline = results[j - 1].rtt;
-                    break;
-                }
-            }
-            printf("First RTT found: %.3f\n", earliest_deadline);
-
-            // clock_gettime(CLOCK_MONOTONIC, &now);
-            // now.tv_sec -= probes[i].send_time.tv_sec;
-            // now.tv_nsec -= probes[i].send_time.tv_nsec;
-            // deadline_ms = (float)now.tv_sec * 1000 + (float)now.tv_nsec / 1000000;
-
-            // if (deadline_ms < earliest_deadline)
-            //     earliest_deadline = deadline_ms;
+            if (i == probe_to_print->ttl)
+                deadline = results[i].rtt * 3.0f;
+            else
+                deadline = results[i].rtt * 10.0f;
+            break;
         }
     }
 
-    // If no deadline find, but shouldn't happen
-    if (earliest_deadline == INFINITY)
-        return (-1.0f);
+    if (deadline > flags.max_wait)
+        deadline = flags.max_wait;
 
-    return (5.0f);
+    float time_passed = 0.0f;
+    struct timespec now;
 
-    // return ((earliest_deadline - now_ms > 0 ? earliest_deadline - now_ms : 0));
+    clock_gettime(CLOCK_MONOTONIC, &now);
+
+    for (int i = 0; i < flags.probe_count; i++)
+    {
+        if (probes[i].ttl == probe_to_print->ttl + 1 && probes[i].probe_nb == probe_to_print->probe_nb)
+        {
+            now.tv_sec -= probes[i].send_time.tv_sec;
+            now.tv_nsec -= probes[i].send_time.tv_nsec;
+            time_passed = (float)now.tv_sec * 1000 + (float)now.tv_nsec / 1000000;
+            break;
+        }
+    }
+
+    float timeout = deadline - time_passed;
+
+    return (timeout < 0.0f ? 0.0f : timeout + 1.0f);
 }

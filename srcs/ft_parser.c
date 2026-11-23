@@ -33,7 +33,7 @@ char ft_get_flags(char *option)
 
 void ft_save_option(t_flags *flags, char *argument, char flag_type)
 {
-    printf("Saving option argument: %d\n", atoi(argument));
+    // printf("Saving option argument: %d\n", atoi(argument));
 
     for (int i = 0; argument[i]; i++)
     {
@@ -58,7 +58,7 @@ void ft_save_option(t_flags *flags, char *argument, char flag_type)
     else if (flag_type == PROBE_COUNT)
         flags->probe_count = opt_arg;
     else if (flag_type == WAIT_TIME)
-        flags->max_wait = opt_arg;
+        flags->max_wait = (float)(opt_arg * 1000);
 }
 
 /*
@@ -83,7 +83,7 @@ void ft_parser(int ac, char **av, char **hostname, t_flags *flags)
         else if (type == SINGLE_DASH)
         {
             has_flag = true;
-            flag_type = ft_get_flags(av[i] + 1); // Add single dash flag handling logic here
+            flag_type = ft_get_flags(av[i] + 1);
             if (!flag_type)
             {
                 printf("ft_traceroute: Invalid flag\n");

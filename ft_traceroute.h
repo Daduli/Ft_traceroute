@@ -19,14 +19,14 @@
 #include <poll.h>
 #include <time.h>
 #include <stdbool.h>
-#include <math.h>
 #include <ctype.h>
 
 /*================================*/
 /*=====    DATA STRUCTURE    =====*/
 /*================================*/
 
-#define MAX_TTL 30 // Drop from bonus, keep as constant
+// Drop from bonus, keep as constant
+#define MAX_TTL 30
 #define NB_PROBES 3
 #define START_TTL 1 // Drop from bonus
 #define QUERIES 16
@@ -47,7 +47,7 @@ typedef struct s_flags
     uint16_t port;
     bool dns_resolution;
     int probe_count;
-    int max_wait;
+    float max_wait;
 } t_flags;
 
 typedef struct s_send_packet
@@ -73,17 +73,24 @@ typedef struct s_cursor
     int port;
 } t_cursor;
 
+typedef struct s_actual_probe
+{
+    int ttl;
+    int probe_nb;
+} t_actual_probe;
+
 typedef struct s_probe_result
 {
     bool replied;
     float rtt;
     struct sockaddr_in *addr_in;
+    char ip[INET_ADDRSTRLEN];
 } t_probe_result;
 
 typedef struct s_hop_result
 {
     int ttl;
-    float rtt; // Earliest RTT
+    float rtt; // First Response
     int replies;
     bool printable;
     t_probe_result res[3];
@@ -106,16 +113,16 @@ void ft_create_receive_socket(struct pollfd *receive_packet);
 /*==========    PACKET    ========*/
 /*================================*/
 
-void ft_send_packet(t_send_packet *send_packet, t_probe *probes, t_cursor *probe_to_send, t_flags flags);
-void ft_receive_packet(struct pollfd *receive_packet, t_probe *probes, t_hop_result *results, int *next_print, int probe_count);
-void ft_expired_packet(t_hop_result *results, t_probe *probes, int *next_print, int probe_count);
+void ft_send_packet(t_send_packet *send_packet, t_probe *probes, t_cursor *cursor, t_flags flags);
+void ft_receive_packet(struct pollfd *receive_packet, t_probe *probes, t_hop_result *results, t_actual_probe *probe_to_print, int probe_count);
+void ft_expired_packet(t_actual_probe *probe_to_print, t_probe *probes, int probe_count, t_hop_result *results);
 
 /*================================*/
 /*=========    RESULTS    ========*/
 /*================================*/
 
 void ft_init_results(t_hop_result *results);
-void ft_record_result(t_hop_result *results, t_probe *probe, struct sockaddr_in *addr_in, float rtt, bool replied, int *next_print);
+void ft_record_result(t_hop_result *results, t_probe *probe, struct sockaddr_in *addr_in, float rtt, bool replied, t_actual_probe *probe_to_print);
 
 /*================================*/
 /*=========    HELPERS    ========*/
@@ -123,4 +130,4 @@ void ft_record_result(t_hop_result *results, t_probe *probe, struct sockaddr_in 
 
 void print_help();
 t_probe *init_probe(t_cursor *probe_to_send, size_t probe_nb);
-float compute_timeout(t_probe *probes, t_hop_result *results, t_flags flags);
+float compute_timeout(t_hop_result *results, t_probe *probes, t_actual_probe *probe_to_print, t_flags flags);

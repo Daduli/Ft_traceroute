@@ -1,6 +1,5 @@
 #include "../ft_traceroute.h"
 
-extern bool reached;
 extern int final_ttl;
 
 /*
@@ -20,13 +19,13 @@ void ft_advance_cursor(t_cursor *probe_to_send)
 /*
  * Sends a packet with a specified TTL and port value to the target host
  */
-void ft_send_probe(t_send_packet *send_packet, t_probe *probe, t_cursor *probe_to_send, uint16_t base_port)
+void ft_send_probe(t_send_packet *send_packet, t_probe *probe, t_cursor *cursor, uint16_t base_port)
 {
     // Change this to a 60 bytes message
     char *message = "message";
-    int port = base_port + probe_to_send->port;
+    int port = base_port + cursor->port;
 
-    if (setsockopt(send_packet->sockfd, IPPROTO_IP, IP_TTL, &probe_to_send->ttl, sizeof(probe_to_send->ttl)) == -1)
+    if (setsockopt(send_packet->sockfd, IPPROTO_IP, IP_TTL, &cursor->ttl, sizeof(cursor->ttl)) == -1)
     {
         printf("ft_traceroute: send setsockopt failed\n");
         close(send_packet->sockfd);
@@ -43,22 +42,22 @@ void ft_send_probe(t_send_packet *send_packet, t_probe *probe, t_cursor *probe_t
 
     clock_gettime(CLOCK_MONOTONIC, &probe->send_time);
     probe->in_use = true;
-    probe->ttl = probe_to_send->ttl;
-    probe->probe_nb = probe_to_send->probe_nb;
+    probe->ttl = cursor->ttl;
+    probe->probe_nb = cursor->probe_nb;
     probe->port = port;
 }
 
 /*
  * Sends QUERIES probes simultaneously
  */
-void ft_send_packet(t_send_packet *send_packet, t_probe *probes, t_cursor *probe_to_send, t_flags flags)
+void ft_send_packet(t_send_packet *send_packet, t_probe *probes, t_cursor *cursor, t_flags flags)
 {
     for (int i = 0; i < flags.probe_count; i++)
     {
         if (!probes[i].in_use)
         {
-            ft_send_probe(send_packet, &probes[i], probe_to_send, flags.port);
-            ft_advance_cursor(probe_to_send);
+            ft_send_probe(send_packet, &probes[i], cursor, flags.port);
+            ft_advance_cursor(cursor);
         }
     }
 }
@@ -83,9 +82,7 @@ int ft_parse_packet(char *buffer, uint16_t *port)
         struct udphdr *orig_udp = (struct udphdr *)((char *)orig_ip + orig_ip_len); // UDP header follows IP header
 
         *port = ntohs(orig_udp->uh_dport);
-        if (outer_icmp->icmp_type == ICMP_TIME_EXCEEDED)
-            return (ICMP_TIME_EXCEEDED);
-        return (ICMP_UNREACH);
+        return (outer_icmp->icmp_type);
     }
     return (0);
 }
@@ -105,11 +102,9 @@ int ft_find_probe(t_probe *probes, uint16_t port, int probe_count)
     return (-1);
 }
 
-void ft_receive_packet(struct pollfd *receive_packet, t_probe *probes, t_hop_result *results, int *next_print, int probe_count)
+void ft_receive_packet(struct pollfd *receive_packet, t_probe *probes, t_hop_result *results, t_actual_probe *probe_to_print, int probe_count)
 {
     char buffer[1024];
-    char src_ip[INET_ADDRSTRLEN];
-    char sender_hostname[256];
     struct sockaddr addr;
     socklen_t addr_len = sizeof(addr);
     uint16_t port;
@@ -128,11 +123,9 @@ void ft_receive_packet(struct pollfd *receive_packet, t_probe *probes, t_hop_res
     if (probe_index == -1)
         return;
 
-    if (icmp_resp == ICMP_UNREACH)
-    {
-        reached = true;
+    // Stops if ICMP type = UNREACH
+    if (icmp_resp == ICMP_UNREACH && final_ttl > probes[probe_index].ttl)
         final_ttl = probes[probe_index].ttl;
-    }
 
     // Compute RTT, and save it in struct to print later
     clock_gettime(CLOCK_MONOTONIC, &end_time);
@@ -140,31 +133,35 @@ void ft_receive_packet(struct pollfd *receive_packet, t_probe *probes, t_hop_res
     end_time.tv_nsec -= probes[probe_index].send_time.tv_nsec;
     float time_ms = (float)end_time.tv_sec * 1000 + (float)end_time.tv_nsec / 1000000;
 
-    // Record results for printing
-    ft_record_result(results, &probes[probe_index], (struct sockaddr_in *)&addr, time_ms, true, next_print);
+    if (probes[probe_index].ttl == probe_to_print->ttl + 1 && probes[probe_index].probe_nb == probe_to_print->probe_nb)
+    {
+        if (probe_to_print->probe_nb == 2)
+            probe_to_print->probe_nb = 0;
+        else
+            probe_to_print->probe_nb++;
+    }
 
-    // Stops if ICMP type = UNREACH???
+    // Record results for printing
+    ft_record_result(results, &probes[probe_index], (struct sockaddr_in *)&addr, time_ms, true, probe_to_print);
 
     // Set the probe.in_use to false
     probes[probe_index].in_use = false;
 }
 
-void ft_expired_packet(t_hop_result *results, t_probe *probes, int *next_print, int probe_count)
+void ft_expired_packet(t_actual_probe *probe_to_print, t_probe *probes, int probe_count, t_hop_result *results)
 {
-    struct timespec now;
-    float deadline = INFINITY;
-
-    clock_gettime(CLOCK_MONOTONIC, &now);
-    float now_ms = now.tv_sec * 1000 + now.tv_nsec / 1000000;
-
     for (int i = 0; i < probe_count; i++)
     {
-        deadline = probes[i].send_time.tv_sec * 1000 + probes[i].send_time.tv_nsec / 1000000 + WAIT_TIME_MS;
-        if (now_ms > deadline && probes[i].in_use)
+        if (probes[i].ttl == probe_to_print->ttl + 1 && probes[i].probe_nb == probe_to_print->probe_nb)
         {
-            // Record probe for result
-            ft_record_result(results, &probes[i], NULL, 0.0f, false, next_print);
+            if (probe_to_print->probe_nb == 2)
+                probe_to_print->probe_nb = 0;
+            else
+                probe_to_print->probe_nb++;
+            ft_record_result(results, &probes[i], NULL, 0.0f, false, probe_to_print);
             probes[i].in_use = false;
+
+            break;
         }
     }
 }

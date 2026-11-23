@@ -1,61 +1,60 @@
 #include "../ft_traceroute.h"
 
+extern int final_ttl;
+
 void ft_init_results(t_hop_result *results)
 {
     for (int i = 0; i < 30; i++)
     {
         results[i].ttl = i + 1;
-        results[i].rtt = INFINITY;
+        results[i].rtt = INT32_MIN;
         results[i].replies = 0;
         results[i].printable = false;
     }
 }
 
-void ft_print_result(t_hop_result *results, int *next_print)
+void ft_print_result(t_hop_result *results, t_actual_probe *probe_to_print)
 {
-    char src_ip[INET_ADDRSTRLEN];
-    while (results[*next_print].printable && *next_print < MAX_TTL)
+    while (results[probe_to_print->ttl].printable && probe_to_print->ttl < final_ttl)
     {
-        printf("%d  ", *next_print + 1);
+        printf("%d  ", probe_to_print->ttl + 1);
         for (int i = 0; i < PROBE_PER_HOP; i++)
         {
-            if (results[*next_print].res[i].replied)
+            if (results[probe_to_print->ttl].res[i].replied)
             {
-                inet_ntop(AF_INET, &(results[*next_print].res[i].addr_in->sin_addr), src_ip, sizeof(src_ip));
-                printf("%s %.3f ms ", src_ip, results[*next_print].res[i].rtt);
+                if (i == 0 || strcmp(results[probe_to_print->ttl].res[i].ip, results[probe_to_print->ttl].res[i - 1].ip))
+                    printf("%s  ", results[probe_to_print->ttl].res[i].ip);
+                printf("%.3f ms  ", results[probe_to_print->ttl].res[i].rtt);
 
                 // Get the sender's hostname
                 // getnameinfo((struct sockaddr *)addr_in, addr_len, sender_hostname, 256, NULL, 0, 0);
                 // printf("Hostname : %s\n", sender_hostname);
             }
             else
-            {
                 printf("* ");
-            }
         }
         printf("\n");
-        (*next_print)++;
+        probe_to_print->ttl++;
     }
+    probe_to_print->probe_nb = results[probe_to_print->ttl].replies;
 }
 
-void ft_record_result(t_hop_result *results, t_probe *probe, struct sockaddr_in *addr_in, float rtt, bool replied, int *next_print)
+void ft_record_result(t_hop_result *results, t_probe *probe, struct sockaddr_in *addr_in, float rtt, bool replied, t_actual_probe *probe_to_print)
 {
     if (replied)
     {
-        if (results[probe->ttl - 1].rtt > rtt)
-        {
+        if (results[probe->ttl - 1].rtt == INT32_MIN)
             results[probe->ttl - 1].rtt = rtt;
-        }
         results[probe->ttl - 1].res[probe->probe_nb].rtt = rtt;
         results[probe->ttl - 1].res[probe->probe_nb].addr_in = addr_in;
+        inet_ntop(AF_INET, &(results[probe->ttl - 1].res[probe->probe_nb].addr_in->sin_addr), results[probe->ttl - 1].res[probe->probe_nb].ip, sizeof(results[probe->ttl - 1].res[probe->probe_nb].ip));
     }
     results[probe->ttl - 1].res[probe->probe_nb].replied = replied;
     results[probe->ttl - 1].replies++;
 
     if (results[probe->ttl - 1].replies == 3)
-    {
         results[probe->ttl - 1].printable = true;
-        printf("Probe %d is printable\n", probe->ttl);
-        ft_print_result(results, next_print);
-    }
+
+    if (results[probe_to_print->ttl].printable)
+        ft_print_result(results, probe_to_print);
 }
