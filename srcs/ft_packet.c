@@ -8,11 +8,11 @@ extern int final_ttl;
 void ft_advance_cursor(t_cursor *probe_to_send)
 {
     probe_to_send->probe_nb++;
+    probe_to_send->port++;
     if (probe_to_send->probe_nb == PROBE_PER_HOP)
     {
         probe_to_send->probe_nb = 0;
         probe_to_send->ttl++;
-        probe_to_send->port++;
     }
 }
 
@@ -105,7 +105,7 @@ int ft_find_probe(t_probe *probes, uint16_t port, int probe_count)
 void ft_receive_packet(struct pollfd *receive_packet, t_probe *probes, t_hop_result *results, t_actual_probe *probe_to_print, int probe_count)
 {
     char buffer[1024];
-    struct sockaddr addr;
+    struct sockaddr addr = {0};
     socklen_t addr_len = sizeof(addr);
     uint16_t port;
     int probe_index;
