@@ -15,15 +15,19 @@ void ft_init_results(t_hop_result *results)
 
 void ft_print_result(t_hop_result *results, t_actual_probe *probe_to_print)
 {
-    while (results[probe_to_print->ttl].printable && probe_to_print->ttl < final_ttl)
+    while (probe_to_print->ttl < final_ttl && results[probe_to_print->ttl].printable)
     {
-        printf("%d  ", probe_to_print->ttl + 1);
+        printf(" %d  ", probe_to_print->ttl + 1);
         for (int i = 0; i < PROBE_PER_HOP; i++)
         {
             if (results[probe_to_print->ttl].res[i].replied)
             {
                 if (i == 0 || strcmp(results[probe_to_print->ttl].res[i].ip, results[probe_to_print->ttl].res[i - 1].ip))
-                    printf("%s  ", results[probe_to_print->ttl].res[i].ip);
+                {
+                    struct hostent *host = gethostbyaddr((char *)&(results[probe_to_print->ttl].res[i].addr_in).sin_addr, sizeof(struct in_addr), AF_INET);
+                    printf(" %s (%s)  ", host ? host->h_name : results[probe_to_print->ttl].res[i].ip, results[probe_to_print->ttl].res[i].ip);
+                }
+
                 printf("%.3f ms  ", results[probe_to_print->ttl].res[i].rtt);
 
                 // Get the sender's hostname
@@ -46,15 +50,17 @@ void ft_record_result(t_hop_result *results, t_probe *probe, struct sockaddr_in 
         if (results[probe->ttl - 1].rtt == INT32_MIN)
             results[probe->ttl - 1].rtt = rtt;
         results[probe->ttl - 1].res[probe->probe_nb].rtt = rtt;
-        results[probe->ttl - 1].res[probe->probe_nb].addr_in = addr_in;
-        inet_ntop(AF_INET, &(results[probe->ttl - 1].res[probe->probe_nb].addr_in->sin_addr), results[probe->ttl - 1].res[probe->probe_nb].ip, sizeof(results[probe->ttl - 1].res[probe->probe_nb].ip));
+        results[probe->ttl - 1].res[probe->probe_nb].addr_in = *addr_in;
+        inet_ntop(AF_INET, &(results[probe->ttl - 1].res[probe->probe_nb].addr_in.sin_addr), results[probe->ttl - 1].res[probe->probe_nb].ip, sizeof(results[probe->ttl - 1].res[probe->probe_nb].ip));
     }
     results[probe->ttl - 1].res[probe->probe_nb].replied = replied;
     results[probe->ttl - 1].replies++;
 
     if (results[probe->ttl - 1].replies == 3)
+    {
         results[probe->ttl - 1].printable = true;
-
-    if (results[probe_to_print->ttl].printable)
         ft_print_result(results, probe_to_print);
+    }
+
+    // if (results[probe_to_print->ttl].printable)
 }

@@ -83,7 +83,7 @@ typedef struct s_probe_result
 {
     bool replied;
     float rtt;
-    struct sockaddr_in *addr_in;
+    struct sockaddr_in addr_in;
     char ip[INET_ADDRSTRLEN];
 } t_probe_result;
 
