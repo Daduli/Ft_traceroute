@@ -133,14 +133,6 @@ void ft_receive_packet(struct pollfd *receive_packet, t_probe *probes, t_hop_res
     end_time.tv_nsec -= probes[probe_index].send_time.tv_nsec;
     float time_ms = (float)end_time.tv_sec * 1000 + (float)end_time.tv_nsec / 1000000;
 
-    if (probes[probe_index].ttl == probe_to_print->ttl + 1 && probes[probe_index].probe_nb == probe_to_print->probe_nb)
-    {
-        if (probe_to_print->probe_nb == 2)
-            probe_to_print->probe_nb = 0;
-        else
-            probe_to_print->probe_nb++;
-    }
-
     // Record results for printing
     ft_record_result(results, &probes[probe_index], (struct sockaddr_in *)&addr, time_ms, true, probe_to_print);
 
@@ -154,13 +146,8 @@ void ft_expired_packet(t_actual_probe *probe_to_print, t_probe *probes, int prob
     {
         if (probes[i].ttl == probe_to_print->ttl + 1 && probes[i].probe_nb == probe_to_print->probe_nb)
         {
-            if (probe_to_print->probe_nb == 2)
-                probe_to_print->probe_nb = 0;
-            else
-                probe_to_print->probe_nb++;
             ft_record_result(results, &probes[i], NULL, 0.0f, false, probe_to_print);
             probes[i].in_use = false;
-
             break;
         }
     }

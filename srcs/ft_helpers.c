@@ -53,7 +53,7 @@ float compute_timeout(t_hop_result *results, t_probe *probes, t_actual_probe *pr
 
     for (int i = 0; i < flags.probe_count; i++)
     {
-        if (probes[i].ttl == probe_to_print->ttl + 1 && probes[i].probe_nb == probe_to_print->probe_nb)
+        if (probes[i].in_use && probes[i].ttl == probe_to_print->ttl + 1 && probes[i].probe_nb == probe_to_print->probe_nb)
         {
             now.tv_sec -= probes[i].send_time.tv_sec;
             now.tv_nsec -= probes[i].send_time.tv_nsec;

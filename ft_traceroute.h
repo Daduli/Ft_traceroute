@@ -81,6 +81,7 @@ typedef struct s_actual_probe
 
 typedef struct s_probe_result
 {
+    bool recorded;
     bool replied;
     float rtt;
     struct sockaddr_in addr_in;
