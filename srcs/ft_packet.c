@@ -104,15 +104,18 @@ int ft_find_probe(t_probe *probes, uint16_t port, int probe_count)
 
 void ft_receive_packet(struct pollfd *receive_packet, t_probe *probes, t_hop_result *results, t_actual_probe *probe_to_print, int probe_count)
 {
-    char buffer[1024];
+    size_t size = sizeof(struct icmphdr) + sizeof(struct udphdr) + sizeof(struct iphdr) * 2;
+    char buffer[size];
     struct sockaddr addr = {0};
-    socklen_t addr_len = sizeof(addr);
+    struct iovec iov = {.iov_base = buffer, .iov_len = sizeof(buffer)};
+    struct msghdr msg = {.msg_name = &addr, .msg_namelen = sizeof(addr), .msg_iov = &iov, .msg_iovlen = 1};
     uint16_t port;
     int probe_index;
     struct timespec end_time;
     int icmp_resp;
 
-    recvfrom(receive_packet->fd, buffer, sizeof(buffer), 0, &addr, &addr_len);
+    recvmsg(receive_packet->fd, &msg, 0);
+    clock_gettime(CLOCK_MONOTONIC, &end_time);
 
     if (!(icmp_resp = ft_parse_packet(buffer, &port)))
         return;
@@ -128,7 +131,6 @@ void ft_receive_packet(struct pollfd *receive_packet, t_probe *probes, t_hop_res
         final_ttl = probes[probe_index].ttl;
 
     // Compute RTT, and save it in struct to print later
-    clock_gettime(CLOCK_MONOTONIC, &end_time);
     end_time.tv_sec -= probes[probe_index].send_time.tv_sec;
     end_time.tv_nsec -= probes[probe_index].send_time.tv_nsec;
     float time_ms = (float)end_time.tv_sec * 1000 + (float)end_time.tv_nsec / 1000000;
