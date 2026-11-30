@@ -49,7 +49,7 @@ float compute_timeout(t_hop_result *results, t_probe *probes, t_actual_probe *pr
     float time_passed = 0.0f;
     struct timespec now;
 
-    clock_gettime(CLOCK_MONOTONIC, &now);
+    clock_gettime(CLOCK_REALTIME, &now);
 
     for (int i = 0; i < flags.probe_count; i++)
     {

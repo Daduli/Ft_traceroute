@@ -40,7 +40,7 @@ void ft_send_probe(t_send_packet *send_packet, t_probe *probe, t_cursor *cursor,
         exit(1);
     }
 
-    clock_gettime(CLOCK_MONOTONIC, &probe->send_time);
+    clock_gettime(CLOCK_REALTIME, &probe->send_time);
     probe->in_use = true;
     probe->ttl = cursor->ttl;
     probe->probe_nb = cursor->probe_nb;
@@ -108,14 +108,22 @@ void ft_receive_packet(struct pollfd *receive_packet, t_probe *probes, t_hop_res
     char buffer[size];
     struct sockaddr addr = {0};
     struct iovec iov = {.iov_base = buffer, .iov_len = sizeof(buffer)};
-    struct msghdr msg = {.msg_name = &addr, .msg_namelen = sizeof(addr), .msg_iov = &iov, .msg_iovlen = 1};
+    char ctrl[256];
+    struct msghdr msg = {.msg_name = &addr, .msg_namelen = sizeof(addr), .msg_iov = &iov, .msg_iovlen = 1, .msg_control = ctrl, .msg_controllen = sizeof(ctrl)};
     uint16_t port;
     int probe_index;
-    struct timespec end_time;
+    struct timespec end_time = {0};
     int icmp_resp;
+    int on = 1;
+
+    // Set the timestamp for receiving packets via the kernel
+    setsockopt(receive_packet->fd, SOL_SOCKET, SO_TIMESTAMPNS, &on, sizeof(on));
 
     recvmsg(receive_packet->fd, &msg, 0);
-    clock_gettime(CLOCK_MONOTONIC, &end_time);
+
+    for (struct cmsghdr *c = CMSG_FIRSTHDR(&msg); c; c = CMSG_NXTHDR(&msg, c))
+        if (c->cmsg_level == SOL_SOCKET && c->cmsg_type == SCM_TIMESTAMPNS)
+            memcpy(&end_time, CMSG_DATA(c), sizeof(end_time));
 
     if (!(icmp_resp = ft_parse_packet(buffer, &port)))
         return;
