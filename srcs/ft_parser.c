@@ -33,8 +33,6 @@ char ft_get_flags(char *option)
 
 void ft_save_option(t_flags *flags, char *argument, char flag_type)
 {
-    // printf("Saving option argument: %d\n", atoi(argument));
-
     for (int i = 0; argument[i]; i++)
     {
         if (!isdigit(argument[i]))

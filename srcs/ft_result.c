@@ -26,6 +26,8 @@ void ft_print_result(t_hop_result *results, t_actual_probe *next_to_print)
 {
     while (next_to_print->ttl < g_max_ttl && results[next_to_print->ttl].printable)
     {
+        char last_ip[INET_ADDRSTRLEN] = "";
+
         printf(" %d  ", next_to_print->ttl + 1);
 
         for (int i = 0; i < PROBE_PER_HOP; i++)
@@ -37,10 +39,11 @@ void ft_print_result(t_hop_result *results, t_actual_probe *next_to_print)
                 inet_ntop(AF_INET, &(hop->addr_in.sin_addr), hop->ip, sizeof(hop->ip));
 
                 // Change this condition as right now, it only prints the first probe's address
-                if (i == 0)
+                if (strcmp(hop->ip, last_ip))
                 {
                     struct hostent *host = gethostbyaddr((char *)&(hop->addr_in).sin_addr, sizeof(struct in_addr), AF_INET);
                     printf(" %s (%s)  ", host ? host->h_name : hop->ip, hop->ip);
+                    strcpy(last_ip, hop->ip);
                 }
 
                 printf("%.3f ms  ", hop->rtt);
