@@ -22,7 +22,7 @@ void ft_skip_resolved(t_hop_result *results, t_actual_probe *next_to_print)
         next_to_print->probe_nb++;
 }
 
-void ft_print_result(t_hop_result *results, t_actual_probe *next_to_print)
+void ft_print_result(t_hop_result *results, t_actual_probe *next_to_print, bool dns_resolution)
 {
     while (next_to_print->ttl < g_max_ttl && results[next_to_print->ttl].printable)
     {
@@ -38,11 +38,15 @@ void ft_print_result(t_hop_result *results, t_actual_probe *next_to_print)
             {
                 inet_ntop(AF_INET, &(hop->addr_in.sin_addr), hop->ip, sizeof(hop->ip));
 
-                // Change this condition as right now, it only prints the first probe's address
-                if (strcmp(hop->ip, last_ip))
+                if (dns_resolution && strcmp(hop->ip, last_ip))
                 {
                     struct hostent *host = gethostbyaddr((char *)&(hop->addr_in).sin_addr, sizeof(struct in_addr), AF_INET);
                     printf(" %s (%s)  ", host ? host->h_name : hop->ip, hop->ip);
+                    strcpy(last_ip, hop->ip);
+                }
+                else
+                {
+                    printf(" %s  ", hop->ip);
                     strcpy(last_ip, hop->ip);
                 }
 
@@ -57,7 +61,7 @@ void ft_print_result(t_hop_result *results, t_actual_probe *next_to_print)
     next_to_print->probe_nb = 0;
 }
 
-void ft_record_result(t_hop_result *results, t_probe *probe, struct sockaddr_in *addr_in, float rtt, bool replied, t_actual_probe *next_to_print)
+void ft_record_result(t_hop_result *results, t_probe *probe, struct sockaddr_in *addr_in, float rtt, bool replied, t_actual_probe *next_to_print, bool dns_resolution)
 {
     int hop_nb = probe->ttl - 1, probe_nb = probe->probe_nb;
 
@@ -75,7 +79,7 @@ void ft_record_result(t_hop_result *results, t_probe *probe, struct sockaddr_in 
     if (results[hop_nb].replies == 3)
     {
         results[hop_nb].printable = true;
-        ft_print_result(results, next_to_print);
+        ft_print_result(results, next_to_print, dns_resolution);
     }
 
     ft_skip_resolved(results, next_to_print);

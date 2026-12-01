@@ -44,8 +44,8 @@ int main(int ac, char **av)
         timeout = compute_timeout(results, probes, &next_to_print, flags);
         num_events = poll(receive_packet, 1, (int)timeout);
         if (num_events)
-            ft_receive_packet(&receive_packet[0], probes, results, &next_to_print, flags.probe_count);
+            ft_receive_packet(&receive_packet[0], probes, results, &next_to_print, flags);
         else
-            ft_expired_packet(&next_to_print, probes, flags.probe_count, results);
+            ft_expired_packet(&next_to_print, probes, flags.probe_count, results, flags.dns_resolution);
     }
 }

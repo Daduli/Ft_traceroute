@@ -103,7 +103,7 @@ int ft_find_probe(t_probe *probes, uint16_t port, int probe_count)
     return (-1);
 }
 
-void ft_receive_packet(struct pollfd *receive_packet, t_probe *probes, t_hop_result *results, t_actual_probe *next_to_print, int probe_count)
+void ft_receive_packet(struct pollfd *receive_packet, t_probe *probes, t_hop_result *results, t_actual_probe *next_to_print, t_flags flags)
 {
     size_t size = sizeof(struct icmphdr) + sizeof(struct udphdr) + sizeof(struct iphdr) * 2;
     char buffer[size];
@@ -130,7 +130,7 @@ void ft_receive_packet(struct pollfd *receive_packet, t_probe *probes, t_hop_res
         return;
 
     // Find in the probe table the one that have the same port
-    probe_index = ft_find_probe(probes, port, probe_count);
+    probe_index = ft_find_probe(probes, port, flags.probe_count);
     // If not found, means that it's a packet we've already treated - return
     if (probe_index == -1)
         return;
@@ -145,19 +145,19 @@ void ft_receive_packet(struct pollfd *receive_packet, t_probe *probes, t_hop_res
     float time_ms = (float)end_time.tv_sec * 1000 + (float)end_time.tv_nsec / 1000000;
 
     // Record results for printing
-    ft_record_result(results, &probes[probe_index], (struct sockaddr_in *)&addr, time_ms, true, next_to_print);
+    ft_record_result(results, &probes[probe_index], (struct sockaddr_in *)&addr, time_ms, true, next_to_print, flags.dns_resolution);
 
     // Set the probe.in_use to false
     probes[probe_index].in_use = false;
 }
 
-void ft_expired_packet(t_actual_probe *next_to_print, t_probe *probes, int probe_count, t_hop_result *results)
+void ft_expired_packet(t_actual_probe *next_to_print, t_probe *probes, int probe_count, t_hop_result *results, bool dns_resolution)
 {
     for (int i = 0; i < probe_count; i++)
     {
         if (probes[i].ttl == next_to_print->ttl + 1 && probes[i].probe_nb == next_to_print->probe_nb)
         {
-            ft_record_result(results, &probes[i], NULL, 0.0f, false, next_to_print);
+            ft_record_result(results, &probes[i], NULL, 0.0f, false, next_to_print, dns_resolution);
             probes[i].in_use = false;
             break;
         }

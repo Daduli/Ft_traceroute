@@ -116,15 +116,15 @@ void ft_create_receive_socket(struct pollfd *receive_packet);
 /*================================*/
 
 void ft_send_packet(t_packet *send_packet, t_probe *probes, t_cursor *cursor, t_flags flags);
-void ft_receive_packet(struct pollfd *receive_packet, t_probe *probes, t_hop_result *results, t_actual_probe *probe_to_print, int probe_count);
-void ft_expired_packet(t_actual_probe *probe_to_print, t_probe *probes, int probe_count, t_hop_result *results);
+void ft_receive_packet(struct pollfd *receive_packet, t_probe *probes, t_hop_result *results, t_actual_probe *next_to_print, t_flags flags);
+void ft_expired_packet(t_actual_probe *next_to_print, t_probe *probes, int probe_count, t_hop_result *results, bool dns_resolution);
 
 /*================================*/
 /*=========    RESULTS    ========*/
 /*================================*/
 
 void ft_init_results(t_hop_result *results);
-void ft_record_result(t_hop_result *results, t_probe *probe, struct sockaddr_in *addr_in, float rtt, bool replied, t_actual_probe *probe_to_print);
+void ft_record_result(t_hop_result *results, t_probe *probe, struct sockaddr_in *addr_in, float rtt, bool replied, t_actual_probe *next_to_print, bool dns_resolution);
 
 /*================================*/
 /*=========    HELPERS    ========*/
