@@ -28,14 +28,14 @@ t_probe *init_probe(t_cursor *probe_to_send, size_t probe_nb)
  * Go through all the probes sent and find the earliest one to timeout
  * Returns the earliest timeout
  */
-float compute_timeout(t_hop_result *results, t_probe *probes, t_actual_probe *probe_to_print, t_flags flags)
+float compute_timeout(t_hop_result *results, t_probe *probes, t_actual_probe *next_to_print, t_flags flags)
 {
     float deadline = flags.max_wait;
-    for (int i = probe_to_print->ttl; i < MAX_TTL; i++)
+    for (int i = next_to_print->ttl; i < MAX_TTL; i++)
     {
         if (results[i].rtt != INT32_MIN)
         {
-            if (i == probe_to_print->ttl)
+            if (i == next_to_print->ttl)
                 deadline = results[i].rtt * 3.0f;
             else
                 deadline = results[i].rtt * 10.0f;
@@ -53,7 +53,7 @@ float compute_timeout(t_hop_result *results, t_probe *probes, t_actual_probe *pr
 
     for (int i = 0; i < flags.probe_count; i++)
     {
-        if (probes[i].in_use && probes[i].ttl == probe_to_print->ttl + 1 && probes[i].probe_nb == probe_to_print->probe_nb)
+        if (probes[i].in_use && probes[i].ttl == next_to_print->ttl + 1 && probes[i].probe_nb == next_to_print->probe_nb)
         {
             now.tv_sec -= probes[i].send_time.tv_sec;
             now.tv_nsec -= probes[i].send_time.tv_nsec;

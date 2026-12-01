@@ -1,6 +1,6 @@
 #include "../ft_traceroute.h"
 
-extern int final_ttl;
+extern int g_max_ttl;
 
 void ft_init_results(t_hop_result *results)
 {
@@ -14,67 +14,66 @@ void ft_init_results(t_hop_result *results)
     }
 }
 
-void ft_skip_resolved(t_hop_result *results, t_actual_probe *probe_to_print)
+void ft_skip_resolved(t_hop_result *results, t_actual_probe *next_to_print)
 {
-    if (probe_to_print->ttl >= final_ttl)
+    if (next_to_print->ttl >= g_max_ttl)
         return;
-    while (probe_to_print->probe_nb < PROBE_PER_HOP && results[probe_to_print->ttl].res[probe_to_print->probe_nb].recorded)
-        probe_to_print->probe_nb++;
+    while (next_to_print->probe_nb < PROBE_PER_HOP && results[next_to_print->ttl].res[next_to_print->probe_nb].recorded)
+        next_to_print->probe_nb++;
 }
 
-void ft_print_result(t_hop_result *results, t_actual_probe *probe_to_print)
+void ft_print_result(t_hop_result *results, t_actual_probe *next_to_print)
 {
-    while (probe_to_print->ttl < final_ttl && results[probe_to_print->ttl].printable)
+    while (next_to_print->ttl < g_max_ttl && results[next_to_print->ttl].printable)
     {
-        printf(" %d  ", probe_to_print->ttl + 1);
+        printf(" %d  ", next_to_print->ttl + 1);
+
         for (int i = 0; i < PROBE_PER_HOP; i++)
         {
-            if (results[probe_to_print->ttl].res[i].replied)
+            t_probe_result *hop = &results[next_to_print->ttl].res[i];
+
+            if (hop->replied)
             {
-                inet_ntop(AF_INET, &(results[probe_to_print->ttl].res[i].addr_in.sin_addr), results[probe_to_print->ttl].res[i].ip, sizeof(results[probe_to_print->ttl].res[i].ip));
+                inet_ntop(AF_INET, &(hop->addr_in.sin_addr), hop->ip, sizeof(hop->ip));
 
                 // Change this condition as right now, it only prints the first probe's address
                 if (i == 0)
                 {
-                    struct hostent *host = gethostbyaddr((char *)&(results[probe_to_print->ttl].res[i].addr_in).sin_addr, sizeof(struct in_addr), AF_INET);
-                    printf(" %s (%s)  ", host ? host->h_name : results[probe_to_print->ttl].res[i].ip, results[probe_to_print->ttl].res[i].ip);
+                    struct hostent *host = gethostbyaddr((char *)&(hop->addr_in).sin_addr, sizeof(struct in_addr), AF_INET);
+                    printf(" %s (%s)  ", host ? host->h_name : hop->ip, hop->ip);
                 }
 
-                printf("%.3f ms  ", results[probe_to_print->ttl].res[i].rtt);
-
-                // Get the sender's hostname
-                // getnameinfo((struct sockaddr *)addr_in, addr_len, sender_hostname, 256, NULL, 0, 0);
-                // printf("Hostname : %s\n", sender_hostname);
+                printf("%.3f ms  ", hop->rtt);
             }
             else
                 printf("* ");
         }
         printf("\n");
-        probe_to_print->ttl++;
+        next_to_print->ttl++;
     }
-    probe_to_print->probe_nb = 0;
+    next_to_print->probe_nb = 0;
 }
 
-void ft_record_result(t_hop_result *results, t_probe *probe, struct sockaddr_in *addr_in, float rtt, bool replied, t_actual_probe *probe_to_print)
+void ft_record_result(t_hop_result *results, t_probe *probe, struct sockaddr_in *addr_in, float rtt, bool replied, t_actual_probe *next_to_print)
 {
+    int hop_nb = probe->ttl - 1, probe_nb = probe->probe_nb;
+
     if (replied)
     {
-        if (results[probe->ttl - 1].rtt == INT32_MIN)
-            results[probe->ttl - 1].rtt = rtt;
-        results[probe->ttl - 1].res[probe->probe_nb].rtt = rtt;
-        results[probe->ttl - 1].res[probe->probe_nb].addr_in = *addr_in;
+        if (results[hop_nb].rtt == INT32_MIN)
+            results[hop_nb].rtt = rtt;
+        results[hop_nb].res[probe_nb].rtt = rtt;
+        results[hop_nb].res[probe_nb].addr_in = *addr_in;
     }
-    results[probe->ttl - 1].res[probe->probe_nb].replied = replied;
-    results[probe->ttl - 1].res[probe->probe_nb].recorded = true;
-    results[probe->ttl - 1].replies++;
+    results[hop_nb].res[probe_nb].replied = replied;
+    results[hop_nb].res[probe_nb].recorded = true;
+    results[hop_nb].replies++;
 
-    if (results[probe->ttl - 1].replies == 3)
+    if (results[hop_nb].replies == 3)
     {
-        results[probe->ttl - 1].printable = true;
-        ft_print_result(results, probe_to_print);
+        results[hop_nb].printable = true;
+        ft_print_result(results, next_to_print);
     }
 
-    ft_skip_resolved(results, probe_to_print);
-
-    // if (results[probe_to_print->ttl].printable)
+    ft_skip_resolved(results, next_to_print);
 }

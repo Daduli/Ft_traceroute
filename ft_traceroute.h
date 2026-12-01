@@ -32,6 +32,7 @@
 #define QUERIES 16
 #define WAIT_TIME_MS 5000
 #define PROBE_PER_HOP 3
+#define PACKET_SIZE 60
 
 #define HOSTNAME 'H'
 #define SINGLE_DASH 'S'
@@ -55,7 +56,7 @@ typedef struct s_send_packet
     int sockfd;
     struct sockaddr_in *addr_in;
     size_t addr_in_len;
-} t_send_packet;
+} t_packet;
 
 typedef struct s_probe
 {
@@ -107,14 +108,14 @@ void ft_parser(int ac, char **av, char **hostname, t_flags *flags);
 /*==========    SOCKET    ========*/
 /*================================*/
 
-void ft_create_send_socket(t_send_packet *send_packet, char *hostname, uint16_t port);
+void ft_create_send_socket(t_packet *send_packet, char *hostname, uint16_t port);
 void ft_create_receive_socket(struct pollfd *receive_packet);
 
 /*================================*/
 /*==========    PACKET    ========*/
 /*================================*/
 
-void ft_send_packet(t_send_packet *send_packet, t_probe *probes, t_cursor *cursor, t_flags flags);
+void ft_send_packet(t_packet *send_packet, t_probe *probes, t_cursor *cursor, t_flags flags);
 void ft_receive_packet(struct pollfd *receive_packet, t_probe *probes, t_hop_result *results, t_actual_probe *probe_to_print, int probe_count);
 void ft_expired_packet(t_actual_probe *probe_to_print, t_probe *probes, int probe_count, t_hop_result *results);
 

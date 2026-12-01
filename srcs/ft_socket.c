@@ -3,7 +3,7 @@
 /*
  * Create a datagram socket for sending UDP packets
  */
-void ft_create_send_socket(t_send_packet *send_packet, char *hostname, uint16_t port)
+void ft_create_send_socket(t_packet *send_packet, char *hostname, uint16_t port)
 {
     struct addrinfo hints;
     struct addrinfo *result;
